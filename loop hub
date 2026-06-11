@@ -1,0 +1,244 @@
+-- PROJECT: MR X HUB
+-- DEVELOPER: Ghaithhicry
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+
+-- تدمير الواجهة القديمة إذا كانت موجودة لتفادي التكرار
+if CoreGui:FindFirstChild("MrX_LoopHub_White") then
+    CoreGui["MrX_LoopHub_White"]:Destroy()
+end
+
+-- إنشاء الواجهة الأساسية
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MrX_LoopHub_White"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+-- الإعدادات الافتراضية
+local targetPlayer = nil
+local loopEnabled = false
+local loopSpeed = 5
+local loopRadius = 8
+local heightOffset = 0 -- 0 تعني موازاة البطن والجسم مباشرة دون ارتفاع
+local angle = 0
+local orbitConnection = nil
+
+----------------------------------------------------------------
+-- [الواجهة الرئيسية - المربع الأبيض]
+----------------------------------------------------------------
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 280, 0, 160)
+MainFrame.Position = UDim2.new(0.4, 0, 0.4, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(245, 245, 245) -- لون أبيض
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+-- عنوان الواجهة
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundTransparency = 1
+Title.Text = "MR X LOOP HUB"
+Title.TextColor3 = Color3.fromRGB(20, 20, 20) -- نص أسود
+Title.TextSize = 14
+Title.Font = Enum.Font.SourceSansBold
+Title.Parent = MainFrame
+
+----------------------------------------------------------------
+-- [العناصر الأساسية]
+----------------------------------------------------------------
+
+-- 1. حقل كتابة اسم اللاعب
+local PlayerInput = Instance.new("TextBox")
+PlayerInput.Size = UDim2.new(0, 180, 0, 35)
+PlayerInput.Position = UDim2.new(0, 15, 0, 45)
+PlayerInput.BackgroundColor3 = Color3.fromRGB(225, 225, 225)
+PlayerInput.TextColor3 = Color3.fromRGB(0, 0, 0)
+PlayerInput.PlaceholderText = "اكتب اسم اللاعب هنا..."
+PlayerInput.PlaceholderColor3 = Color3.fromRGB(120, 120, 120)
+PlayerInput.Text = ""
+PlayerInput.TextSize = 14
+PlayerInput.Font = Enum.Font.SourceSans
+PlayerInput.Parent = MainFrame
+
+local InputCorner = Instance.new("UICorner")
+InputCorner.CornerRadius = UDim.new(0, 6)
+InputCorner.Parent = PlayerInput
+
+-- 2. زر تشغيل وإيقاف الـ Loop
+local LoopButton = Instance.new("TextButton")
+LoopButton.Size = UDim2.new(0, 180, 0, 35)
+LoopButton.Position = UDim2.new(0, 15, 0, 95)
+LoopButton.BackgroundColor3 = Color3.fromRGB(220, 80, 80) -- أحمر خفيف للطافي
+LoopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+LoopButton.Text = "Loop: OFF"
+LoopButton.TextSize = 16
+LoopButton.Font = Enum.Font.SourceSansBold
+LoopButton.Parent = MainFrame
+
+local ButtonCorner = Instance.new("UICorner")
+ButtonCorner.CornerRadius = UDim.new(0, 6)
+ButtonCorner.Parent = LoopButton
+
+----------------------------------------------------------------
+-- [قوائم الإدخال الكتابي الجانبية (1-999)]
+----------------------------------------------------------------
+
+-- واجهة كتابة السرعة الفرعية
+local SpeedFrame = Instance.new("Frame")
+SpeedFrame.Size = UDim2.new(0, 90, 0, 40)
+SpeedFrame.Position = UDim2.new(0, 285, 0, 42)
+SpeedFrame.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+SpeedFrame.Visible = false
+SpeedFrame.Parent = MainFrame
+local SFCorn = Instance.new("UICorner") SFCorn.CornerRadius = UDim.new(0, 6) SFCorn.Parent = SpeedFrame
+
+local SpeedInput = Instance.new("TextBox")
+SpeedInput.Size = UDim2.new(1, -10, 1, -10)
+SpeedInput.Position = UDim2.new(0, 5, 0, 5)
+SpeedInput.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+SpeedInput.TextColor3 = Color3.fromRGB(0, 0, 0)
+SpeedInput.PlaceholderText = "السرعة (1-999)"
+SpeedInput.Text = tostring(loopSpeed)
+SpeedInput.TextSize = 12
+SpeedInput.Font = Enum.Font.SourceSans
+SpeedInput.Parent = SpeedFrame
+
+-- واجهة كتابة المسافة الفرعية
+local RadiusFrame = Instance.new("Frame")
+RadiusFrame.Size = UDim2.new(0, 90, 0, 40)
+RadiusFrame.Position = UDim2.new(0, 285, 0, 92)
+RadiusFrame.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+RadiusFrame.Visible = false
+RadiusFrame.Parent = MainFrame
+local RFCorn = Instance.new("UICorner") RFCorn.CornerRadius = UDim.new(0, 6) RFCorn.Parent = RadiusFrame
+
+local RadiusInput = Instance.new("TextBox")
+RadiusInput.Size = UDim2.new(1, -10, 1, -10)
+RadiusInput.Position = UDim2.new(0, 5, 0, 5)
+RadiusInput.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+RadiusInput.TextColor3 = Color3.fromRGB(0, 0, 0)
+RadiusInput.PlaceholderText = "المسافة (1-999)"
+RadiusInput.Text = tostring(loopRadius)
+RadiusInput.TextSize = 12
+RadiusInput.Font = Enum.Font.SourceSans
+RadiusInput.Parent = RadiusFrame
+
+-- أزرار السهم (>) البيضاء لفتح القوائم
+local OpenSpeedBtn = Instance.new("TextButton")
+OpenSpeedBtn.Size = UDim2.new(0, 50, 0, 35)
+OpenSpeedBtn.Position = UDim2.new(0, 210, 0, 45)
+OpenSpeedBtn.BackgroundColor3 = Color3.fromRGB(225, 225, 225)
+OpenSpeedBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+OpenSpeedBtn.Text = ">"
+OpenSpeedBtn.TextSize = 16
+OpenSpeedBtn.Font = Enum.Font.SourceSansBold
+OpenSpeedBtn.Parent = MainFrame
+local CornerOS = Instance.new("UICorner") CornerOS.CornerRadius = UDim.new(0, 6) CornerOS.Parent = OpenSpeedBtn
+
+local OpenRadiusBtn = Instance.new("TextButton")
+OpenRadiusBtn.Size = UDim2.new(0, 50, 0, 35)
+OpenRadiusBtn.Position = UDim2.new(0, 210, 0, 95)
+OpenRadiusBtn.BackgroundColor3 = Color3.fromRGB(225, 225, 225)
+OpenRadiusBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+OpenRadiusBtn.Text = ">"
+OpenRadiusBtn.TextSize = 16
+OpenRadiusBtn.Font = Enum.Font.SourceSansBold
+OpenRadiusBtn.Parent = MainFrame
+local CornerOR = Instance.new("UICorner") CornerOR.CornerRadius = UDim.new(0, 6) CornerOR.Parent = OpenRadiusBtn
+
+----------------------------------------------------------------
+-- [البرمجة والوظائف الذكية]
+----------------------------------------------------------------
+
+-- دالة البحث عن اللاعب المستهدف
+local function getTarget()
+    local text = PlayerInput.Text:lower()
+    if text == "" then return nil end
+    
+    for _, p in pairs(Players:GetPlayers()) do
+        if p.Name:lower():sub(1, #text) == text or (p.DisplayName and p.DisplayName:lower():sub(1, #text) == text) then
+            return p
+        end
+    end
+    return nil
+end
+
+-- مراقبة وتحديث قيم المدخلات الكتابية (تأكيد الحدود بين 1 و 999)
+local function validateInputs()
+    local speedNum = tonumber(SpeedInput.Text)
+    if speedNum then
+        loopSpeed = math.clamp(speedNum, 1, 999)
+    end
+    
+    local radiusNum = tonumber(RadiusInput.Text)
+    if radiusNum then
+        loopRadius = math.clamp(radiusNum, 1, 999)
+    end
+end
+
+-- تشغيل وإيقاف الـ Loop
+local function toggleLoop()
+    validateInputs() -- تحديث القيم المكتوبة قبل البدء
+    
+    if loopEnabled then
+        loopEnabled = false
+        LoopButton.Text = "Loop: OFF"
+        LoopButton.BackgroundColor3 = Color3.fromRGB(220, 80, 80)
+        if orbitConnection then
+            orbitConnection:Disconnect()
+            orbitConnection = nil
+        end
+    else
+        targetPlayer = getTarget()
+        if not targetPlayer then
+            PlayerInput.Text = "اللاعب غير موجود!"
+            return
+        end
+        
+        loopEnabled = true
+        LoopButton.Text = "Loop: ON"
+        LoopButton.BackgroundColor3 = Color3.fromRGB(80, 200, 120) -- أخضر للتشغيل
+        
+        orbitConnection = RunService.Heartbeat:Connect(function(dt)
+            validateInputs() -- تحديث فوري إذا قمت بتغيير الأرقام أثناء الـ Loop
+            
+            if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                local targetHRP = targetPlayer.Character.HumanoidRootPart
+                
+                if myHRP then
+                    angle = angle + (loopSpeed * dt)
+                    local offsetX = math.cos(angle) * loopRadius
+                    local offsetZ = math.sin(angle) * loopRadius
+                    
+                    -- الكود الحين ينقل شخصيتك بمستوى البطن والجسم مباشرة بدون أي ارتفاع إضافي
+                    myHRP.CFrame = CFrame.new(targetHRP.Position + Vector3.new(offsetX, heightOffset, offsetZ), targetHRP.Position)
+                end
+            else
+                toggleLoop() -- التوقف التلقائي في حال مغادرة اللاعب
+            end
+        end)
+    end
+end
+
+-- تفعيل أزرار فتح وإغلاق القوائم الجانبية الكتابية
+OpenSpeedBtn.MouseButton1Click:Connect(function()
+    SpeedFrame.Visible = not SpeedFrame.Visible
+end)
+
+OpenRadiusBtn.MouseButton1Click:Connect(function()
+    RadiusFrame.Visible = not RadiusFrame.Visible
+end)
+
+-- ربط التشغيل بالزر الأساسي
+LoopButton.MouseButton1Click:Connect(toggleLoop)
